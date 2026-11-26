@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Planilla de Navidad</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: pine summary band on top, then two panels (Regalos table | Pendientes lists) that stack on phones */
+:root{
+  --bg:#F2F5F3; --surface:#FFFFFF; --soft:#F2F6F3; --ink:#17241E; --mut:#5F6D67; --line:#E1E7E3; --field:#CBD3CE;
+  --pine:#1F4D3A; --on-pine:#FFFFFF; --cran:#B3263E; --gold:#F2C14E; --kid:#2F6FB0; --kid-bg:#E4EEF8; --adu-bg:#F7E4E7; --check:#1F4D3A;
+  --f-body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-num:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1613; --surface:#17201C; --soft:#1C2722; --ink:#E6ECE8; --mut:#9AA8A1; --line:#29352F; --field:#34423B;
+  --pine:#173B2D; --on-pine:#F1F6F3; --cran:#E0566D; --gold:#F2C14E; --kid:#7DB3E8; --kid-bg:#1D2E40; --adu-bg:#3A1F25; --check:#6FC39B; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1613; --surface:#17201C; --soft:#1C2722; --ink:#E6ECE8; --mut:#9AA8A1; --line:#29352F; --field:#34423B;
+  --pine:#173B2D; --on-pine:#F1F6F3; --cran:#E0566D; --gold:#F2C14E; --kid:#7DB3E8; --kid-bg:#1D2E40; --adu-bg:#3A1F25; --check:#6FC39B; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.inner{max-width:1180px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+
+/* summary band */
+.band{background:var(--pine);color:var(--on-pine);margin-top:calc(-1 * env(safe-area-inset-top, 0px));padding-top:env(safe-area-inset-top, 0px)}
+.band .inner{padding-block:24px 22px;display:grid;gap:16px}
+.band h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 24px}
+.kpi small{display:block;font-size:11px;letter-spacing:.07em;text-transform:uppercase;opacity:.75}
+.kpi .v{font-family:var(--f-num);font-size:24px;font-variant-numeric:tabular-nums}
+.kpi.main .v{font-size:30px}
+.bar{height:6px;background:rgba(255,255,255,.18);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--gold);border-radius:3px;transition:width .3s}
+.barlbl{display:flex;justify-content:space-between;font-size:13px;opacity:.85;gap:8px;flex-wrap:wrap;margin-top:-8px}
+
+/* panels */
+main.inner{padding-block:24px 56px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:900px){main.inner{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ph h2{margin:0;font-size:16px;font-weight:600}
+.ph .sub{font-size:13px;color:var(--mut)}
+.seg{display:flex;gap:4px;padding:3px;background:var(--soft);border-radius:8px}
+.seg button{border:0;background:transparent;padding:4px 10px;border-radius:6px;color:var(--mut);cursor:pointer;font-size:13px;font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:500;text-align:left;padding:8px 10px}
+td{padding:10px;border-top:1px solid var(--line);vertical-align:top}
+th.n,td.n{text-align:right}
+.who{font-weight:600;display:block}
+.pill{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:4px;margin-top:2px}
+.pill.nino{background:var(--kid-bg);color:var(--kid)} .pill.adulto{background:var(--adu-bg);color:var(--cran)}
+td a{color:var(--check);font-size:12px;text-decoration:underline;text-underline-offset:2px;word-break:break-all}
+input[type=checkbox]{accent-color:var(--check);width:16px;height:16px;margin:2px 0 0;cursor:pointer}
+tr.done .gift,.task.done .tt{text-decoration:line-through;color:var(--mut)}
+.del{border:0;background:transparent;color:var(--mut);cursor:pointer;font-size:16px;line-height:1;padding:2px 4px;border-radius:4px;opacity:.55}
+.del:hover,.del:focus-visible{opacity:1;color:var(--cran)}
+.empty{padding:18px 16px;color:var(--mut);font-size:14px}
+
+form.add{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:14px 16px;border-top:1px solid var(--line);background:var(--soft)}
+form.add .full{grid-column:1/-1}
+label.f{display:grid;gap:3px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+.inp{border:1px solid var(--field);border-radius:6px;padding:7px 9px;background:var(--surface);color:var(--ink);font-size:14px;min-width:0;width:100%}
+.btn{background:var(--cran);color:#fff;border:0;border-radius:6px;padding:9px 14px;font-weight:600;cursor:pointer}
+form.add .btn{grid-column:1/-1}
+
+/* pendientes */
+.lists{display:grid;gap:0}
+.list{border-top:1px solid var(--line)}
+.list:first-child{border-top:0}
+.lh{display:flex;align-items:center;gap:10px;padding:12px 16px 6px}
+.lh h3{margin:0;font-size:14px;font-weight:600;flex:1;min-width:0}
+.lh .cnt{font-size:12px;color:var(--mut)}
+.mini{height:3px;margin:0 16px 6px;background:var(--line);border-radius:2px;overflow:hidden}
+.mini i{display:block;height:100%;background:var(--check);transition:width .3s}
+.task{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:start;padding:6px 16px;font-size:14px}
+.task .m{font-size:13px;color:var(--mut)}
+.addtask{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:6px;padding:6px 16px 14px}
+.addtask .inp{padding:6px 8px;font-size:13px}
+.addtask button{border:1px solid var(--field);background:var(--surface);border-radius:6px;padding:0 10px;cursor:pointer;font-weight:600;color:var(--check)}
+.newlist{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:14px 16px;border-top:1px solid var(--line);background:var(--soft)}
+.foot{color:var(--mut);font-size:13px;grid-column:1/-1}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="band">
+  <div class="inner">
+    <h1>Navidad 2026</h1>
+    <div class="kpis" id="kpis"></div>
+    <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+    <div class="barlbl" id="barlbl"></div>
+  </div>
+</div>
+
+<main class="inner">
+  <section class="panel" aria-labelledby="h-reg">
+    <div class="ph">
+      <div><h2 id="h-reg">Regalos</h2><div class="sub" id="reg-sub"></div></div>
+      <div class="seg" role="group" aria-label="Filtrar regalos" id="seg"></div>
+    </div>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th><span class="sr">Comprado</span></th><th>Nombre</th><th>Regalo</th><th class="n">Presupuesto</th><th><span class="sr">Eliminar</span></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <form class="add" id="gift-form">
+      <label class="f">Nombre<input class="inp" id="g-nombre" name="nombre" placeholder="Ej: Tía Carmen" required></label>
+      <label class="f">Tipo<select class="inp" id="g-tipo" name="tipo"><option value="adulto">Adulto</option><option value="nino">Niño</option></select></label>
+      <label class="f full">Regalo<input class="inp" id="g-regalo" name="regalo" placeholder="Ej: Audífonos inalámbricos" required></label>
+      <label class="f">Link<input class="inp" id="g-link" name="link" placeholder="https://..."></label>
+      <label class="f">Presupuesto<input class="inp" id="g-pres" name="presupuesto" type="number" min="0" step="1000" placeholder="20000"></label>
+      <button class="btn">Agregar regalo</button>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="h-pen">
+    <div class="ph"><div><h2 id="h-pen">Pendientes</h2><div class="sub">Cosas que no son para una persona</div></div></div>
+    <div class="lists" id="lists"></div>
+    <form class="newlist" id="list-form">
+      <label class="sr" for="l-nombre">Nombre de la nueva lista</label>
+      <input class="inp" id="l-nombre" name="nombre" placeholder="Nueva lista, ej: Decoración" required>
+      <button class="btn">Crear lista</button>
+    </form>
+  </section>
+
+  <p class="foot">Tu lista se guarda en este navegador. Si la abres en otro dispositivo o navegador, aparecerá vacía.</p>
+</main>
+
+<script>
+const clp = new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0});
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const host = u => { try { return new URL(u).hostname.replace(/^www\./,''); } catch { return u; } };
+const fixUrl = u => !u ? '' : (/^https?:\/\//i.test(u) ? u : 'https://' + u);
+const sum = (a,k) => a.reduce((s,x)=>s+(+x[k]||0),0);
+const id = () => Date.now() + Math.floor(Math.random()*1000);
+const KEY = 'navidad-planilla-v1';
+
+let gifts = [], lists = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+  if (saved && Array.isArray(saved.gifts) && Array.isArray(saved.lists)) { gifts = saved.gifts; lists = saved.lists; }
+} catch {}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify({gifts, lists})); } catch {} }
+let filter = 'todos';
+
+function render(){
+  save();
+  const tg=sum(gifts,'presupuesto'), allT=lists.flatMap(l=>l.items), tp=sum(allT,'monto');
+  const spent=sum(gifts.filter(g=>g.done),'presupuesto')+sum(allT.filter(t=>t.done),'monto');
+  const total=tg+tp, pct= total? Math.round(spent/total*100):0;
+  document.getElementById('kpis').innerHTML=`
+    <div class="kpi main"><small>Total Navidad</small><span class="v">${clp.format(total)}</span></div>
+    <div class="kpi"><small>Regalos</small><span class="v">${clp.format(tg)}</span></div>
+    <div class="kpi"><small>Pendientes</small><span class="v">${clp.format(tp)}</span></div>
+    <div class="kpi"><small>Ya gastado</small><span class="v">${clp.format(spent)}</span></div>`;
+  document.getElementById('bar').style.width=pct+'%';
+  document.getElementById('barlbl').innerHTML=`<span>${pct}% del total ya comprado</span><span>Niños ${clp.format(sum(gifts.filter(g=>g.tipo==='nino'),'presupuesto'))} · Adultos ${clp.format(sum(gifts.filter(g=>g.tipo==='adulto'),'presupuesto'))}</span>`;
+
+  document.getElementById('reg-sub').textContent=`${gifts.filter(g=>g.done).length} de ${gifts.length} comprados`;
+  document.getElementById('seg').innerHTML=[['todos','Todos'],['nino','Niños'],['adulto','Adultos']]
+    .map(([f,t])=>`<button type="button" data-f="${f}" aria-pressed="${filter===f}">${t}</button>`).join('');
+  const shown=gifts.filter(g=>filter==='todos'||g.tipo===filter);
+  document.getElementById('rows').innerHTML = shown.length ? shown.map(g=>`<tr class="${g.done?'done':''}">
+    <td><input type="checkbox" data-gift="${g.id}" ${g.done?'checked':''} aria-label="Comprado: ${esc(g.regalo)}"></td>
+    <td><span class="who">${esc(g.nombre)}</span><span class="pill ${g.tipo}">${g.tipo==='nino'?'Niño':'Adulto'}</span></td>
+    <td><span class="gift">${esc(g.regalo)}</span>${g.link?`<br><a href="${esc(g.link)}" target="_blank" rel="noopener">${esc(host(g.link))}</a>`:''}</td>
+    <td class="n num">${clp.format(g.presupuesto)}</td>
+    <td><button type="button" class="del" data-delgift="${g.id}" aria-label="Eliminar ${esc(g.regalo)}">×</button></td></tr>`).join('')
+    : `<tr><td colspan="5" class="empty">${gifts.length ? 'No hay regalos en este filtro.' : 'Aún no hay regalos. Agrega el primero con el formulario de abajo.'}</td></tr>`;
+
+  document.getElementById('lists').innerHTML = lists.length ? lists.map(l=>{
+    const d=l.items.filter(t=>t.done).length, n=l.items.length;
+    return `<div class="list">
+      <div class="lh"><h3>${esc(l.nombre)}</h3><span class="cnt">${d}/${n} · <span class="num">${clp.format(sum(l.items,'monto'))}</span></span>
+        <button type="button" class="del" data-dellist="${l.id}" aria-label="Eliminar lista ${esc(l.nombre)}">×</button></div>
+      <div class="mini" aria-hidden="true"><i style="width:${n?d/n*100:0}%"></i></div>
+      ${l.items.map(t=>`<div class="task ${t.done?'done':''}">
+        <input type="checkbox" data-task="${l.id}:${t.id}" ${t.done?'checked':''} aria-label="Listo: ${esc(t.texto)}">
+        <span class="tt">${esc(t.texto)}</span>
+        <span class="m num">${t.monto?clp.format(t.monto):''}</span>
+        <button type="button" class="del" data-deltask="${l.id}:${t.id}" aria-label="Eliminar ${esc(t.texto)}">×</button></div>`).join('')}
+      <form class="addtask" data-list="${l.id}">
+        <input class="inp" id="t-${l.id}" name="texto" placeholder="Agregar pendiente" aria-label="Nuevo pendiente en ${esc(l.nombre)}" required>
+        <input class="inp" id="tm-${l.id}" name="monto" type="number" min="0" step="500" placeholder="$ opcional" aria-label="Monto">
+        <button aria-label="Agregar a ${esc(l.nombre)}">+</button>
+      </form></div>`;}).join('')
+    : `<div class="empty">Crea una lista para cosas como decoración, la cena o el envoltorio.</div>`;
+}
+
+const findList = lid => lists.find(l=>l.id===+lid);
+document.addEventListener('click',e=>{
+  if(e.target.closest('a')) return;
+  const t=e.target.closest('[data-f],[data-delgift],[data-dellist],[data-deltask]'); if(!t) return;
+  if(t.dataset.f){ filter=t.dataset.f; }
+  else if(t.dataset.delgift){ gifts=gifts.filter(g=>g.id!==+t.dataset.delgift); }
+  else if(t.dataset.dellist){ lists=lists.filter(l=>l.id!==+t.dataset.dellist); }
+  else { const [lid,tid]=t.dataset.deltask.split(':'); const l=findList(lid); l.items=l.items.filter(x=>x.id!==+tid); }
+  render();
+});
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el.dataset.gift){ const g=gifts.find(g=>g.id===+el.dataset.gift); g.done=el.checked; render(); }
+  if(el.dataset.task){ const [lid,tid]=el.dataset.task.split(':'); const x=findList(lid).items.find(x=>x.id===+tid); x.done=el.checked; render(); }
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault(); const f=e.target, d=new FormData(f);
+  if(f.id==='gift-form'){
+    gifts.push({id:id(),nombre:d.get('nombre').trim(),tipo:d.get('tipo'),regalo:d.get('regalo').trim(),link:fixUrl(d.get('link').trim()),presupuesto:+d.get('presupuesto')||0,done:false});
+    f.reset(); render(); document.getElementById('g-nombre').focus();
+  } else if(f.id==='list-form'){
+    lists.push({id:id(),nombre:d.get('nombre').trim(),items:[]}); f.reset(); render();
+    document.getElementById('t-'+lists[lists.length-1].id).focus();
+  } else if(f.dataset.list){
+    const lid=f.dataset.list; findList(lid).items.push({id:id(),texto:d.get('texto').trim(),monto:+d.get('monto')||0,done:false});
+    render(); document.getElementById('t-'+lid).focus();
+  }
+});
+render();
+</script>
+</body>
+</html>
