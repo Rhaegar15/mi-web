@@ -41,6 +41,15 @@ button,input,select{font:inherit;color:inherit}
 .status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.6}
 .status[data-s="ok"]::before{background:#7FE0AE;opacity:1}
 .status[data-s="err"]::before{background:var(--gold);opacity:1}
+.tr-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ghbtn{background:rgba(255,255,255,.12);color:var(--on-pine);border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:4px 10px;font-size:13px;font-weight:600;cursor:pointer}
+.gh{background:var(--surface);color:var(--ink);border-radius:10px;padding:14px 16px;font-size:14px;display:grid;gap:8px}
+.gh p,.gh ol{margin:0}.gh ol{padding-left:20px;display:grid;gap:4px}
+.gh a{color:var(--check)} .gh code{font-family:var(--f-num);font-size:13px}
+.ghrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:4px}
+.ghnote{font-size:12px;color:var(--mut)}
+.ghlink{background:none;border:0;padding:0;color:var(--cran);font-weight:600;cursor:pointer;margin-top:6px}
+#gh-form{display:grid;gap:8px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 24px}
 .kpi small{display:block;font-size:11px;letter-spacing:.07em;text-transform:uppercase;opacity:.75}
 .kpi .v{font-family:var(--f-num);font-size:24px;font-variant-numeric:tabular-nums}
@@ -104,7 +113,23 @@ form.add .btn{grid-column:1/-1}
 
 <div class="band">
   <div class="inner">
-    <div class="titlerow"><h1>Navidad 2026</h1><span class="status" id="status" role="status" aria-live="polite"></span></div>
+    <div class="titlerow"><h1>Navidad 2026</h1><div class="tr-right"><span class="status" id="status" role="status" aria-live="polite"></span><button type="button" class="ghbtn" id="gh-btn" aria-controls="gh">Conectar GitHub</button></div></div>
+    <div class="gh" id="gh" hidden>
+      <div id="gh-connected" hidden>
+        <p>Conectado. Tu lista se guarda en el repo privado <b>Rhaegar15/PLV</b>, en el archivo <code>datos.json</code>, y la ves igual en cualquier navegador conectado.</p>
+        <button type="button" class="ghlink" id="gh-out">Desconectar este navegador</button>
+      </div>
+      <form id="gh-form">
+        <p>Para que tu lista sea la misma en todos tus navegadores, se guarda en tu repo privado <b>PLV</b>. Conecta cada navegador una vez con un token de GitHub:</p>
+        <ol>
+          <li>Abre <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>.</li>
+          <li>En <b>Repository access</b> elige <b>Only select repositories</b> y marca <b>PLV</b>.</li>
+          <li>En <b>Permissions → Repository → Contents</b> elige <b>Read and write</b>. Crea el token y cópialo.</li>
+        </ol>
+        <div class="ghrow"><label class="sr" for="gh-token">Token de GitHub</label><input class="inp" id="gh-token" type="password" autocomplete="off" placeholder="github_pat_…"><button class="btn">Conectar</button></div>
+        <p class="ghnote">El token queda guardado solo en este navegador y únicamente puede tocar el repo PLV.</p>
+      </form>
+    </div>
     <div class="kpis" id="kpis"></div>
     <div class="bar" aria-hidden="true"><i id="bar"></i></div>
     <div class="barlbl" id="barlbl"></div>
@@ -141,7 +166,7 @@ form.add .btn{grid-column:1/-1}
     </form>
   </section>
 
-  <p class="foot">Los cambios se guardan solos en este navegador. En otro dispositivo o navegador la lista empieza vacía.</p>
+  <p class="foot">Con GitHub conectado, los cambios se guardan solos en tu repo privado PLV (archivo datos.json).</p>
 </main>
 
 <script>
@@ -154,57 +179,105 @@ const id = () => Date.now() + Math.floor(Math.random()*1000);
 const KEY = 'navidad-planilla-v1';
 
 let gifts = [], lists = [];
-let db = null, docRef = null, lastSaved = '', writing = false, pending = false;
 let filter = 'todos';
-const snapshotJSON = () => JSON.stringify({gifts, lists});
-function readLocal(){ try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && Array.isArray(v.gifts) && Array.isArray(v.lists) ? v : null; } catch { return null; } }
-function writeLocal(){ try { localStorage.setItem(KEY, snapshotJSON()); return true; } catch { return false; } }
-function setStatus(text, state){ const el=document.getElementById('status'); el.textContent=text; el.dataset.s=state||''; }
+const GH = { owner: 'Rhaegar15', repo: 'PLV', path: 'datos.json', branch: 'main' };
+const TOKEN_KEY = 'navidad-github-token';
+const API = `https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${GH.path}`;
+let token = '', sha = null, lastSaved = '', writing = false, pending = false, timer = null;
 
+const snapshotJSON = () => JSON.stringify({gifts, lists});
+const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch { return false; } };
+function readLocal(){ try { const v = JSON.parse(lsGet(KEY) || 'null'); return v && Array.isArray(v.gifts) && Array.isArray(v.lists) ? v : null; } catch { return null; } }
+function setStatus(text, state){ const el=document.getElementById('status'); el.textContent=text; el.dataset.s=state||''; }
+const b64encode = str => { const bytes = new TextEncoder().encode(str); let bin = ''; bytes.forEach(x => bin += String.fromCharCode(x)); return btoa(bin); };
+const b64decode = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), c => c.charCodeAt(0)));
+const ghHeaders = () => ({ 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' });
+
+async function ghLoad(){
+  const r = await fetch(`${API}?ref=${GH.branch}&t=${Date.now()}`, { headers: ghHeaders(), cache: 'no-store' });
+  if (r.status === 404) return { data: null, sha: null };
+  if (r.status === 401 || r.status === 403) throw Object.assign(new Error('auth'), { code: 'auth' });
+  if (!r.ok) throw new Error('http ' + r.status);
+  const j = await r.json();
+  return { data: JSON.parse(b64decode(j.content)), sha: j.sha };
+}
+async function ghSave(json){
+  const body = { message: 'Actualizar lista de Navidad', content: b64encode(JSON.stringify(JSON.parse(json), null, 2) + '\n'), branch: GH.branch };
+  if (sha) body.sha = sha;
+  const r = await fetch(API, { method: 'PUT', headers: { ...ghHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (r.status === 409 || r.status === 422) { const cur = await ghLoad(); sha = cur.sha; return ghSave(json); }
+  if (r.status === 401 || r.status === 403) throw Object.assign(new Error('auth'), { code: 'auth' });
+  if (!r.ok) throw new Error('http ' + r.status);
+  sha = (await r.json()).content.sha;
+}
 async function flush(){
   if (writing) { pending = true; return; }
-  writing = true; setStatus('Guardando…');
+  writing = true; setStatus('Guardando en GitHub…');
   try {
-    do { pending = false; const body = JSON.parse(snapshotJSON()); await docRef.set(body); lastSaved = JSON.stringify(body); } while (pending);
-    setStatus('Guardado', 'ok');
+    do { pending = false; const now = snapshotJSON(); await ghSave(now); lastSaved = now; } while (pending);
+    setStatus('Guardado en GitHub', 'ok');
   } catch (e) {
-    setStatus(e && e.code === 'quota_exceeded' ? 'No se pudo guardar: la lista es demasiado grande' : 'No se pudo guardar. Revisa tu conexión', 'err');
+    setStatus(e.code === 'auth' ? 'GitHub rechazó el token. Revisa la conexión' : 'No se pudo guardar en GitHub. Se reintentará', 'err');
+    if (e.code !== 'auth') { clearTimeout(timer); timer = setTimeout(flush, 15000); }
   } finally { writing = false; }
 }
 function commit(){
   render();
   const now = snapshotJSON();
+  lsSet(KEY, now);
   if (now === lastSaved) return;
-  if (docRef) { flush(); }
-  else { lastSaved = now; const ok = writeLocal(); setStatus(ok ? 'Guardado en este navegador' : 'Este navegador no permite guardar', ok ? 'ok' : 'err'); }
+  if (!token) { lastSaved = now; setStatus('Guardado solo en este navegador', 'err'); return; }
+  setStatus('Cambios sin guardar…');
+  clearTimeout(timer); timer = setTimeout(flush, 1200);
+}
+async function pull(){
+  if (!token || writing || snapshotJSON() !== lastSaved) return;
+  try {
+    const cur = await ghLoad(); sha = cur.sha;
+    if (cur.data) { const incoming = JSON.stringify({gifts: cur.data.gifts || [], lists: cur.data.lists || []});
+      if (incoming !== snapshotJSON() && snapshotJSON() === lastSaved) { ({gifts, lists} = JSON.parse(incoming)); lastSaved = incoming; lsSet(KEY, incoming); render(); } }
+    setStatus('Guardado en GitHub', 'ok');
+  } catch (e) { setStatus(e.code === 'auth' ? 'GitHub rechazó el token. Revisa la conexión' : 'Sin conexión con GitHub', 'err'); }
+}
+async function connect(t){
+  token = t; setStatus('Conectando con GitHub…');
+  try {
+    const cur = await ghLoad(); sha = cur.sha;
+    if (cur.data) {
+      ({gifts, lists} = {gifts: cur.data.gifts || [], lists: cur.data.lists || []});
+      lastSaved = snapshotJSON(); lsSet(KEY, lastSaved); render(); setStatus('Guardado en GitHub', 'ok');
+    } else {
+      lastSaved = ''; if (gifts.length || lists.length) await flush(); else { lastSaved = snapshotJSON(); setStatus('Conectado a GitHub', 'ok'); }
+    }
+    return true;
+  } catch (e) {
+    token = ''; setStatus(e.code === 'auth' ? 'Token no válido o sin permiso para el repo ' + GH.repo : 'No se pudo conectar con GitHub', 'err');
+    return false;
+  } finally { renderGh(); }
+}
+function renderGh(){
+  document.getElementById('gh-connected').hidden = !token;
+  document.getElementById('gh-form').hidden = !!token;
+  document.getElementById('gh-btn').textContent = token ? 'GitHub ✓' : 'Conectar GitHub';
 }
 async function boot(){
   const local = readLocal();
   if (local) { gifts = local.gifts; lists = local.lists; }
-  render();
-  try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch { db = null; }
-  if (!db) { lastSaved = snapshotJSON(); setStatus(local ? 'Guardado en este navegador' : 'Se guarda en este navegador', 'ok'); return; }
-  docRef = db.doc('planilla/principal');
-  setStatus('Cargando tu lista…');
-  let first = true;
-  const timer = setTimeout(() => setStatus('Sin conexión: los cambios podrían no guardarse', 'err'), 10000);
-  docRef.onSnapshot(snap => {
-    if (snap.metadata.fromCache && first) return;
-    clearTimeout(timer);
-    if (snap.exists) {
-      const d = snap.data();
-      const incoming = JSON.stringify({gifts: d.gifts || [], lists: d.lists || []});
-      if (!snap.metadata.hasPendingWrites && incoming !== snapshotJSON() && !writing) {
-        const v = JSON.parse(incoming); gifts = v.gifts; lists = v.lists; render();
-      }
-      if (first) lastSaved = incoming;
-    } else if (first) {
-      lastSaved = JSON.stringify({gifts: [], lists: []});
-      if (gifts.length || lists.length) flush();
-    }
-    if (first) { first = false; if (!writing) setStatus('Guardado', 'ok'); }
-  }, () => { clearTimeout(timer); setStatus('No se pudo conectar. Los cambios no se guardarán', 'err'); docRef = null; });
+  render(); lastSaved = snapshotJSON();
+  const saved = lsGet(TOKEN_KEY);
+  if (saved) { await connect(saved); }
+  else { renderGh(); document.getElementById('gh').hidden = false; setStatus('Guardado solo en este navegador', 'err'); }
 }
+document.getElementById('gh-btn').addEventListener('click', () => { const p = document.getElementById('gh'); p.hidden = !p.hidden; });
+document.getElementById('gh-form').addEventListener('submit', async e => {
+  e.preventDefault(); e.stopPropagation();
+  const t = document.getElementById('gh-token').value.trim(); if (!t) return;
+  if (await connect(t)) { lsSet(TOKEN_KEY, t); document.getElementById('gh-token').value = ''; document.getElementById('gh').hidden = true; }
+}, true);
+document.getElementById('gh-out').addEventListener('click', () => { token = ''; sha = null; lsSet(TOKEN_KEY, null); renderGh(); setStatus('Guardado solo en este navegador', 'err'); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull(); });
+window.addEventListener('beforeunload', e => { if (token && (writing || snapshotJSON() !== lastSaved)) { e.preventDefault(); e.returnValue = ''; } });
 
 function render(){
   const tg=sum(gifts,'presupuesto'), allT=lists.flatMap(l=>l.items), tp=sum(allT,'monto');
