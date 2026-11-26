@@ -36,6 +36,11 @@ button,input,select{font:inherit;color:inherit}
 .band{background:var(--pine);color:var(--on-pine);margin-top:calc(-1 * env(safe-area-inset-top, 0px));padding-top:env(safe-area-inset-top, 0px)}
 .band .inner{padding-block:24px 22px;display:grid;gap:16px}
 .band h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.titlerow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.status{font-size:12px;opacity:.85;display:inline-flex;align-items:center;gap:6px}
+.status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.6}
+.status[data-s="ok"]::before{background:#7FE0AE;opacity:1}
+.status[data-s="err"]::before{background:var(--gold);opacity:1}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 24px}
 .kpi small{display:block;font-size:11px;letter-spacing:.07em;text-transform:uppercase;opacity:.75}
 .kpi .v{font-family:var(--f-num);font-size:24px;font-variant-numeric:tabular-nums}
@@ -99,7 +104,7 @@ form.add .btn{grid-column:1/-1}
 
 <div class="band">
   <div class="inner">
-    <h1>Navidad 2026</h1>
+    <div class="titlerow"><h1>Navidad 2026</h1><span class="status" id="status" role="status" aria-live="polite"></span></div>
     <div class="kpis" id="kpis"></div>
     <div class="bar" aria-hidden="true"><i id="bar"></i></div>
     <div class="barlbl" id="barlbl"></div>
@@ -136,7 +141,7 @@ form.add .btn{grid-column:1/-1}
     </form>
   </section>
 
-  <p class="foot">Tu lista se guarda en este navegador. Si la abres en otro dispositivo o navegador, aparecerá vacía.</p>
+  <p class="foot">Los cambios se guardan solos en este navegador. En otro dispositivo o navegador la lista empieza vacía.</p>
 </main>
 
 <script>
@@ -149,15 +154,59 @@ const id = () => Date.now() + Math.floor(Math.random()*1000);
 const KEY = 'navidad-planilla-v1';
 
 let gifts = [], lists = [];
-try {
-  const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-  if (saved && Array.isArray(saved.gifts) && Array.isArray(saved.lists)) { gifts = saved.gifts; lists = saved.lists; }
-} catch {}
-function save(){ try { localStorage.setItem(KEY, JSON.stringify({gifts, lists})); } catch {} }
+let db = null, docRef = null, lastSaved = '', writing = false, pending = false;
 let filter = 'todos';
+const snapshotJSON = () => JSON.stringify({gifts, lists});
+function readLocal(){ try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && Array.isArray(v.gifts) && Array.isArray(v.lists) ? v : null; } catch { return null; } }
+function writeLocal(){ try { localStorage.setItem(KEY, snapshotJSON()); return true; } catch { return false; } }
+function setStatus(text, state){ const el=document.getElementById('status'); el.textContent=text; el.dataset.s=state||''; }
+
+async function flush(){
+  if (writing) { pending = true; return; }
+  writing = true; setStatus('Guardando…');
+  try {
+    do { pending = false; const body = JSON.parse(snapshotJSON()); await docRef.set(body); lastSaved = JSON.stringify(body); } while (pending);
+    setStatus('Guardado', 'ok');
+  } catch (e) {
+    setStatus(e && e.code === 'quota_exceeded' ? 'No se pudo guardar: la lista es demasiado grande' : 'No se pudo guardar. Revisa tu conexión', 'err');
+  } finally { writing = false; }
+}
+function commit(){
+  render();
+  const now = snapshotJSON();
+  if (now === lastSaved) return;
+  if (docRef) { flush(); }
+  else { lastSaved = now; const ok = writeLocal(); setStatus(ok ? 'Guardado en este navegador' : 'Este navegador no permite guardar', ok ? 'ok' : 'err'); }
+}
+async function boot(){
+  const local = readLocal();
+  if (local) { gifts = local.gifts; lists = local.lists; }
+  render();
+  try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch { db = null; }
+  if (!db) { lastSaved = snapshotJSON(); setStatus(local ? 'Guardado en este navegador' : 'Se guarda en este navegador', 'ok'); return; }
+  docRef = db.doc('planilla/principal');
+  setStatus('Cargando tu lista…');
+  let first = true;
+  const timer = setTimeout(() => setStatus('Sin conexión: los cambios podrían no guardarse', 'err'), 10000);
+  docRef.onSnapshot(snap => {
+    if (snap.metadata.fromCache && first) return;
+    clearTimeout(timer);
+    if (snap.exists) {
+      const d = snap.data();
+      const incoming = JSON.stringify({gifts: d.gifts || [], lists: d.lists || []});
+      if (!snap.metadata.hasPendingWrites && incoming !== snapshotJSON() && !writing) {
+        const v = JSON.parse(incoming); gifts = v.gifts; lists = v.lists; render();
+      }
+      if (first) lastSaved = incoming;
+    } else if (first) {
+      lastSaved = JSON.stringify({gifts: [], lists: []});
+      if (gifts.length || lists.length) flush();
+    }
+    if (first) { first = false; if (!writing) setStatus('Guardado', 'ok'); }
+  }, () => { clearTimeout(timer); setStatus('No se pudo conectar. Los cambios no se guardarán', 'err'); docRef = null; });
+}
 
 function render(){
-  save();
   const tg=sum(gifts,'presupuesto'), allT=lists.flatMap(l=>l.items), tp=sum(allT,'monto');
   const spent=sum(gifts.filter(g=>g.done),'presupuesto')+sum(allT.filter(t=>t.done),'monto');
   const total=tg+tp, pct= total? Math.round(spent/total*100):0;
@@ -208,27 +257,27 @@ document.addEventListener('click',e=>{
   else if(t.dataset.delgift){ gifts=gifts.filter(g=>g.id!==+t.dataset.delgift); }
   else if(t.dataset.dellist){ lists=lists.filter(l=>l.id!==+t.dataset.dellist); }
   else { const [lid,tid]=t.dataset.deltask.split(':'); const l=findList(lid); l.items=l.items.filter(x=>x.id!==+tid); }
-  render();
+  commit();
 });
 document.addEventListener('change',e=>{
   const el=e.target;
-  if(el.dataset.gift){ const g=gifts.find(g=>g.id===+el.dataset.gift); g.done=el.checked; render(); }
-  if(el.dataset.task){ const [lid,tid]=el.dataset.task.split(':'); const x=findList(lid).items.find(x=>x.id===+tid); x.done=el.checked; render(); }
+  if(el.dataset.gift){ const g=gifts.find(g=>g.id===+el.dataset.gift); g.done=el.checked; commit(); }
+  if(el.dataset.task){ const [lid,tid]=el.dataset.task.split(':'); const x=findList(lid).items.find(x=>x.id===+tid); x.done=el.checked; commit(); }
 });
 document.addEventListener('submit',e=>{
   e.preventDefault(); const f=e.target, d=new FormData(f);
   if(f.id==='gift-form'){
     gifts.push({id:id(),nombre:d.get('nombre').trim(),tipo:d.get('tipo'),regalo:d.get('regalo').trim(),link:fixUrl(d.get('link').trim()),presupuesto:+d.get('presupuesto')||0,done:false});
-    f.reset(); render(); document.getElementById('g-nombre').focus();
+    f.reset(); commit(); document.getElementById('g-nombre').focus();
   } else if(f.id==='list-form'){
-    lists.push({id:id(),nombre:d.get('nombre').trim(),items:[]}); f.reset(); render();
+    lists.push({id:id(),nombre:d.get('nombre').trim(),items:[]}); f.reset(); commit();
     document.getElementById('t-'+lists[lists.length-1].id).focus();
   } else if(f.dataset.list){
     const lid=f.dataset.list; findList(lid).items.push({id:id(),texto:d.get('texto').trim(),monto:+d.get('monto')||0,done:false});
-    render(); document.getElementById('t-'+lid).focus();
+    commit(); document.getElementById('t-'+lid).focus();
   }
 });
-render();
+boot();
 </script>
 </body>
 </html>
